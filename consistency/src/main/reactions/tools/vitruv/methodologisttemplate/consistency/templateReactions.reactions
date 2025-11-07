@@ -1,92 +1,118 @@
 
 import java.io.File;
+import tools.vitruv.methodologisttemplate.model.hvac.Duct
 
-import "http://vitruv.tools/methodologisttemplate/model" as model
-import "http://vitruv.tools/methodologisttemplate/model2" as model2
+import "http://vitruv.tools/methodologisttemplate/model" as io
+import "http://vitruv.tools/methodologisttemplate/model2" as hvac
 
-reactions: model2Model2
-in reaction to changes in model
-execute actions in model2
+reactions: io2hvac
+in reaction to changes in io
+execute actions in hvac
 
-// insert a System, which is the root element of model, into an instance of model
-// as a reaction, an element of type Root should be created, persisted relatively, 
-// and a correspondence should be added (see the called routine)
-reaction SystemInsertedAsRoot {
-	after element model::System inserted as root
-  // newValue refers to the newly inserted element of type System (provided by the reactions runtime environment at runtime)
-	call createAndRegisterRoot(newValue)
+
+reaction AutomationSystemInsertedAsRoot {
+	after element io::AutomationSystem inserted as root
+  
+	call createAndRegisterAirSystem(newValue)
 }
 
-routine createAndRegisterRoot(model::System system) {
+routine createAndRegisterAirSystem(io::AutomationSystem automationsystem) {
 	match {
-    // we do only want to create a new corresponding Root if we not have one already and the old one has, e.g., only been moved
-		require absence of model2::Root corresponding to system
+
+		require absence of hvac::AirSystem corresponding to automationsystem
 	}
   create {
-    // short way of using the respective Factory calls, which would be used in the update-block
-    val mRoot = new model2::Root
+
+    val aRoot = new hvac::AirSystem
+    val aRoom = new hvac::Room
+    val roomSz  = new hvac::Size
+    val aDuct   = new hvac::Duct
+    val ductSz  = new hvac::Size
+    val ductPos = new hvac::Position
   }
 	update {
-    // save the newly created Root element at the specified location
-    persistProjectRelative(system, mRoot, new File("").toString() + "example.model2")
-    // register the correspondence so we can find mRoot later, if we modify something in system and need to adapt mRoot accordingly
-		addCorrespondenceBetween(system, mRoot)
+    aRoom.name = "DefaultRoom"
+    roomSz.width   = 0
+    roomSz.height  = 0
+    roomSz.length  = 0
+    aRoom.size     = roomSz
+    aRoot.room     = aRoom
+
+    ductSz.width   = 0
+    ductSz.height  = 0
+    ductSz.length  = 0
+    aDuct.size     = ductSz
+
+    ductPos.x      = 0
+    ductPos.y      = 0
+    ductPos.z      = 0
+    aDuct.position = ductPos
+    aDuct.locatedIn = aRoom
+
+    aRoot.components.add(aDuct)
+    persistProjectRelative(automationsystem, aRoot, new File("").toString() + "example.hvac")
+
+		addCorrespondenceBetween(automationsystem, aRoot)
 	}
 }
 
-// a Component is mapped to an Entity in model2.
-reaction ComponentInsertedIntoSystem {
-  // the brackets [ ] are used to denote a reference inside a metaclass (see model.ecore line 23 in the model project)
-	after element model::Component inserted in model::System[components]
-	call createAndInsertEntity(affectedEObject, newValue)
+
+reaction FireDamperInsertedIntoAutomationSystem {
+  
+	after element io::FireDamper inserted in io::AutomationSystem[components]
+	call createAndInsertFireDamper(affectedEObject, newValue)
 }
 
-routine createAndInsertEntity(model::System system, model::Component component) {
+routine createAndInsertFireDamper(io::AutomationSystem automationsystem, io::FireDamper firedamper) {
 	match {
-		require absence of model2::Entity corresponding to component
-    // retrieve the mRoot we added a correspondence in the createAndRegisterRoot routine in the update block (line 33 in this file)
-    val mRoot = retrieve model2::Root corresponding to system
+		require absence of hvac::FireDamper corresponding to firedamper
+        val mRoot = retrieve hvac::AirSystem corresponding to automationsystem
 	}
   create {
-    val entity = new model2::Entity
+    val hfireDamper = new hvac::FireDamper
+	  val position = new hvac::Position
   }
 	update {
-    entity.name = component.name
-    mRoot.entities.add(entity)
-		addCorrespondenceBetween(component, entity)
-	}
-}
+        val chosenDuct = mRoot.components.head as Duct
+        val ductSize = chosenDuct.size
+        val ductPos = chosenDuct.position
+        val room = mRoot.room
+        val roomSize = room.size
 
-// we replaced a single-valued attribute value, in this case the name of a component, with a new name.
-reaction ComponentRenamed {
-	after attribute replaced at model::Component[name]
-  // affectedEObject refers to the modified element (provided by the reactions runtime environment at runtime). The change is already applied, so affectedEObject.name is the new name. alternatively, we could use newValue to get the name.
-	call renameEntity(affectedEObject)
-}
+        val X_MSG = "Enter X-coordinate of the Fire Damper"
+        val Y_MSG = "Enter Y-coordinate of the Fire Damper"
+        val Z_MSG = "Enter Z-coordinate of the Fire Damper"
 
-routine renameEntity(model::Component component) {
-	match {
-    val entity = retrieve model2::Entity corresponding to component
-	}
-  // we can omit blocks like the update block if we do not need them
-	update {
-    entity.name = component.name
-	}
-}
+        var xInput = userInteractor.textInputDialogBuilder.message(X_MSG).startInteraction()
+        var yInput = userInteractor.textInputDialogBuilder.message(Y_MSG).startInteraction()
+        var zInput = userInteractor.textInputDialogBuilder.message(Z_MSG).startInteraction()
 
-reaction ComponentDeleted {
-	after element model::Component deleted
-	call deleteEntity(affectedEObject)
-}
+        var int xVal = 0
+        var int yVal = 0
+        var int zVal = 0
 
-routine deleteEntity(model::Component component) {
-	match {
-		val entity = retrieve model2::Entity corresponding to component
-	}
-	update {
-    // remove the corresponding object as well
-		removeObject(entity)
-    // cleanup of the correspondence model so it does not contain links to invalid, i.e., deleted, model elements
-		removeCorrespondenceBetween(entity, component)
+        try {
+            val Val = Integer::parseInt(xInput)
+            if (Val >= ductPos.x && Val <= (ductPos.x + ductSize.length) && Val >= 0 && Val <= roomSize.length) xVal = Val
+            } catch (Exception e) {}
+
+        try {
+            val Val = Integer::parseInt(yInput)
+            if (Val >= ductPos.y && Val <= (ductPos.y + ductSize.width) && Val >= 0 && Val <= roomSize.width) yVal = Val
+            } catch (Exception e) {}
+
+        try {
+            val Val = Integer::parseInt(zInput)
+            if (Val >= ductPos.z && Val <= (ductPos.z + ductSize.height) && Val >= 0 && Val <= roomSize.height) zVal = Val
+            } catch (Exception e) {}
+
+        position.x = xVal
+        position.y = yVal
+        position.z = zVal
+
+        hfireDamper.position = position
+        hfireDamper.installedIn = chosenDuct
+        mRoot.components.add(hfireDamper)
+        addCorrespondenceBetween(firedamper, hfireDamper)
 	}
 }
