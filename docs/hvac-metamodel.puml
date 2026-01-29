@@ -1,0 +1,96 @@
+@startuml HVAC_Metamodel
+skinparam classAttributeIconSize 0
+skinparam classFontSize 11
+skinparam class {
+    BackgroundColor White
+    BorderColor Black
+}
+skinparam packageStyle rectangle
+skinparam nodesep 50
+skinparam ranksep 40
+
+title HVAC (Heating, Ventilation, Air Conditioning) Metamodel
+
+package "hvac" {
+
+    together {
+        class Position <<datatype>> {
+            +x : EInt [1]
+            +y : EInt [1]
+            +z : EInt [1]
+        }
+
+        class Size <<datatype>> {
+            +width : EInt [1]
+            +height : EInt [1]
+            +length : EInt [0..1]
+        }
+    }
+
+    class AirSystem {
+        +name : EString [1]
+        --
+        +rooms : Room [0..*]
+        +ducts : Duct [0..*]
+        +components : HVACComponent [0..*]
+    }
+
+    class Room {
+        +name : EString [1]
+        --
+        +size : Size [1]
+    }
+
+    class Duct <<infrastructure>> {
+        +id : EString [1]
+        +name : EString [0..1]
+        --
+        +position : Position [1]
+        +size : Size [1]
+        +locatedIn : Room [1]
+    }
+
+    abstract class HVACComponent <<device>> {
+        +id : EString [1]
+        +name : EString [0..1]
+        --
+        +position : Position [1]
+    }
+
+    class FireDamper {
+        +installedIn : Duct [1]
+    }
+
+    class Fan {
+        +flowRate : EInt [0..1]
+        +power : EInt [0..1]
+    }
+
+    class Sensor {
+        +sensorType : EString [0..1]
+        +unit : EString [0..1]
+    }
+
+    class Actuator {
+        +actuatorType : EString [0..1]
+    }
+
+    ' Inheritance - only for actual components
+    HVACComponent <|-- FireDamper
+    HVACComponent <|-- Fan
+    HVACComponent <|-- Sensor
+    HVACComponent <|-- Actuator
+
+    ' Containment from AirSystem
+    AirSystem "1" *-down- "0..*" Room : contains
+    AirSystem "1" *-down- "0..*" Duct : contains
+    AirSystem "1" *-down- "0..*" HVACComponent : contains
+
+    ' Duct located in Room
+    Room "1" <-left- "0..*" Duct : locatedIn
+
+    ' FireDamper installed in Duct
+    Duct "1" <-down- "0..*" FireDamper : installedIn
+}
+
+@enduml

@@ -1,9 +1,8 @@
 
-import java.io.File;
-import tools.vitruv.methodologisttemplate.model.hvac.Duct
+import java.io.File
 
-import "http://vitruv.tools/methodologisttemplate/model" as io
-import "http://vitruv.tools/methodologisttemplate/model2" as hvac
+import "http://vitruv.tools/methodologisttemplate/io" as io
+import "http://vitruv.tools/methodologisttemplate/hvac" as hvac
 
 reactions: io2hvac
 in reaction to changes in io
@@ -31,12 +30,13 @@ routine createAndRegisterAirSystem(io::AutomationSystem automationsystem) {
     val ductPos = new hvac::Position
   }
 	update {
+    aRoot.name = automationsystem.name
     aRoom.name = "DefaultRoom"
     roomSz.width   = 0
     roomSz.height  = 0
     roomSz.length  = 0
     aRoom.size     = roomSz
-    aRoot.room     = aRoom
+    aRoot.rooms.add(aRoom)
 
     ductSz.width   = 0
     ductSz.height  = 0
@@ -46,10 +46,11 @@ routine createAndRegisterAirSystem(io::AutomationSystem automationsystem) {
     ductPos.x      = 0
     ductPos.y      = 0
     ductPos.z      = 0
+    aDuct.id       = "default-duct"
     aDuct.position = ductPos
     aDuct.locatedIn = aRoom
 
-    aRoot.components.add(aDuct)
+    aRoot.ducts.add(aDuct)
     persistProjectRelative(automationsystem, aRoot, new File("").toString() + "example.hvac")
 
 		addCorrespondenceBetween(automationsystem, aRoot)
@@ -73,10 +74,10 @@ routine createAndInsertFireDamper(io::AutomationSystem automationsystem, io::Fir
 	  val position = new hvac::Position
   }
 	update {
-        val chosenDuct = mRoot.components.head as Duct
+        val chosenDuct = mRoot.ducts.head
         val ductSize = chosenDuct.size
         val ductPos = chosenDuct.position
-        val room = mRoot.room
+        val room = mRoot.rooms.head
         val roomSize = room.size
 
         val X_MSG = "Enter X-coordinate of the Fire Damper"
@@ -91,25 +92,32 @@ routine createAndInsertFireDamper(io::AutomationSystem automationsystem, io::Fir
         var int yVal = 0
         var int zVal = 0
 
+        // Process user choice with symbolic execution
+        // X-axis domain: x >= 0 AND x <= roomSize.length AND x >= ductPos.x AND x <= (ductPos.x + ductSize.length)
         try {
             val Val = Integer::parseInt(xInput)
-            if (Val >= ductPos.x && Val <= (ductPos.x + ductSize.length) && Val >= 0 && Val <= roomSize.length) xVal = Val
+            if (Val >= 0 && Val <= roomSize.length && Val >= ductPos.x && Val <= (ductPos.x + ductSize.length)) xVal = Val
             } catch (Exception e) {}
 
+        // Process user choice with symbolic execution
+        // Y-axis domain: y >= 0 AND y <= roomSize.width AND y >= ductPos.y AND y <= (ductPos.y + ductSize.width)
         try {
             val Val = Integer::parseInt(yInput)
-            if (Val >= ductPos.y && Val <= (ductPos.y + ductSize.width) && Val >= 0 && Val <= roomSize.width) yVal = Val
+            if (Val >= 0 && Val <= roomSize.width && Val >= ductPos.y && Val <= (ductPos.y + ductSize.width)) yVal = Val
             } catch (Exception e) {}
 
+        // Process user choice with symbolic execution
+        // Z-axis domain: z >= 0 AND z <= roomSize.height AND z >= ductPos.z AND z <= (ductPos.z + ductSize.height)
         try {
             val Val = Integer::parseInt(zInput)
-            if (Val >= ductPos.z && Val <= (ductPos.z + ductSize.height) && Val >= 0 && Val <= roomSize.height) zVal = Val
+            if (Val >= 0 && Val <= roomSize.height && Val >= ductPos.z && Val <= (ductPos.z + ductSize.height)) zVal = Val
             } catch (Exception e) {}
 
         position.x = xVal
         position.y = yVal
         position.z = zVal
 
+        hfireDamper.id = firedamper.id
         hfireDamper.position = position
         hfireDamper.installedIn = chosenDuct
         mRoot.components.add(hfireDamper)

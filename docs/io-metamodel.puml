@@ -1,0 +1,96 @@
+@startuml IO_Metamodel
+skinparam classAttributeIconSize 0
+skinparam classFontSize 12
+skinparam class {
+    BackgroundColor White
+    BorderColor Black
+}
+skinparam packageStyle rectangle
+skinparam nodesep 60
+skinparam ranksep 50
+
+title IO (Automation System) Metamodel
+
+package "io" {
+
+    together {
+        enum FireDamperStatus <<enum>> {
+            OPEN = 0
+            CLOSED = 1
+            FAULT = 2
+        }
+
+        enum FireDamperType <<enum>> {
+            MOTOR = 0
+            FUSIBLE = 1
+        }
+
+        enum SensorType <<enum>> {
+            TEMPERATURE = 0
+            SMOKE = 1
+            PRESSURE = 2
+            HUMIDITY = 3
+        }
+
+        enum ActuatorType <<enum>> {
+            ELECTRIC = 0
+            PNEUMATIC = 1
+            HYDRAULIC = 2
+        }
+    }
+
+    class AutomationSystem {
+        +name : EString [1]
+        --
+        +components : Component [0..*]
+        +connections : Connection [0..*]
+    }
+
+    abstract class Component {
+        +id : EString [1]
+        +name : EString [0..1]
+    }
+
+    class Connection {
+        +name : EString [0..1]
+        --
+        +source : Component [1]
+        +target : Component [1]
+    }
+
+    class Sensor {
+        +sensorType : SensorType [1]
+        +unit : EString [0..1]
+        --
+        +monitors : Component [0..*]
+    }
+
+    class Actuator {
+        +actuatorType : ActuatorType [1]
+        --
+        +controls : Component [0..*]
+    }
+
+    class FireDamper {
+        +status : FireDamperStatus [0..1]
+        +damperType : FireDamperType [1]
+    }
+
+    ' Layout
+    AutomationSystem -down[hidden]- Component
+
+    ' Inheritance
+    Component <|-- Sensor
+    Component <|-- Actuator
+    Component <|-- FireDamper
+
+    ' Containment
+    AutomationSystem "1" *-down- "0..*" Component : contains
+    AutomationSystem "1" *-down- "0..*" Connection : contains
+
+    ' Connection links
+    Connection "0..*" -right-> "1" Component : source
+    Connection "0..*" -left-> "1" Component : target
+}
+
+@enduml

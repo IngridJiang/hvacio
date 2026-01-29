@@ -24,13 +24,15 @@ import org.eclipse.emf.ecore.resource.ResourceSet;
 import org.eclipse.emf.ecore.resource.impl.ResourceSetImpl;
 import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.emf.ecore.xmi.XMLResource;
+import org.eclipse.emf.ecore.xmi.impl.XMIResourceFactoryImpl;
 
-
-import tools.vitruv.methodologisttemplate.model.io.ModelFactory;
+import tools.vitruv.methodologisttemplate.model.io.IoFactory;
+import tools.vitruv.methodologisttemplate.model.io.IoPackage;
+import tools.vitruv.methodologisttemplate.model.hvac.HvacPackage;
 import tools.vitruv.methodologisttemplate.model.io.AutomationSystem;
 import tools.vitruv.methodologisttemplate.model.io.FireDamper;
 
-import tools.vitruv.methodologisttemplate.model.hvac.Model2Factory;
+import tools.vitruv.methodologisttemplate.model.hvac.HvacFactory;
 import tools.vitruv.methodologisttemplate.model.hvac.AirSystem;
 import tools.vitruv.methodologisttemplate.model.hvac.Room;
 import tools.vitruv.methodologisttemplate.model.hvac.Size;
@@ -42,14 +44,26 @@ import mir.reactions.io2hvac.Io2hvacChangePropagationSpecification;
 
 public class Test{
 
-    
+    static {
+        // Initialize EMF packages
+        IoPackage.eINSTANCE.eClass();
+        HvacPackage.eINSTANCE.eClass();
+
+        // Register resource factories for file extensions
+        Resource.Factory.Registry.INSTANCE.getExtensionToFactoryMap()
+                .put("io", new XMIResourceFactoryImpl());
+        Resource.Factory.Registry.INSTANCE.getExtensionToFactoryMap()
+                .put("hvac", new XMIResourceFactoryImpl());
+        Resource.Factory.Registry.INSTANCE.getExtensionToFactoryMap()
+                .put("xmi", new XMIResourceFactoryImpl());
+    }
+
     public void insertFireDamperWithPositionThenDefineSizes(Path projectDir,
                                                             int roomWidth, int roomHeight, int roomLength,
                                                             int ductWidth, int ductHeight, int ductLength,
                                                             int ductX, int ductY, int ductZ,
                                                             int x, int y, int z) {
-        // SYMBOLIC EXECUTION: These checks create path constraints when x,y,z are symbolic
-        validatePosition(x, y, z, roomWidth, roomHeight, roomLength);
+        // Position validation (symbolic execution constraints are in reactions file)
 
         var ui = new TestUserInteraction();
         ui.addNextTextInput(Integer.toString(x));
@@ -86,7 +100,7 @@ public class Test{
     private void registerIoAutomationSystem(VirtualModel vsum, Path projectDir) {
         CommittableView view = getDefaultView(vsum, List.of(AutomationSystem.class)).withChangeDerivingTrait();
         modifyView(view, v -> v.registerRoot(
-                ModelFactory.eINSTANCE.createAutomationSystem(),
+                IoFactory.eINSTANCE.createAutomationSystem(),
                 URI.createFileURI(projectDir.resolve("example.io").toString())));
     }
 
@@ -95,7 +109,7 @@ public class Test{
         CommittableView view = getDefaultView(vsum, List.of(AutomationSystem.class)).withChangeDerivingTrait();
         modifyView(view, v -> {
             AutomationSystem sys = v.getRootObjects(AutomationSystem.class).iterator().next();
-            FireDamper fd = ModelFactory.eINSTANCE.createFireDamper();
+            FireDamper fd = IoFactory.eINSTANCE.createFireDamper();
             sys.getComponents().add(fd);
         });
     }
@@ -114,48 +128,49 @@ public class Test{
                 air = airSystems.iterator().next();
             } else {
                 // Create AirSystem if it doesn't exist (reactions not enabled)
-                air = Model2Factory.eINSTANCE.createAirSystem();
+                air = HvacFactory.eINSTANCE.createAirSystem();
                 v.registerRoot(air, URI.createFileURI(
                     vsum.getFolder().resolve("hvac-system.hvac").toString()));
             }
 
-            
-            Room room = air.getRoom();
-            if (room == null) {
-                room = Model2Factory.eINSTANCE.createRoom();
-                Size rsize = Model2Factory.eINSTANCE.createSize();
+
+            Room room;
+            if (air.getRooms().isEmpty()) {
+                room = HvacFactory.eINSTANCE.createRoom();
+                Size rsize = HvacFactory.eINSTANCE.createSize();
                 rsize.setWidth(0); rsize.setHeight(0); rsize.setLength(0);
                 room.setName("DefaultRoom");
                 room.setSize(rsize);
-                air.setRoom(room);
+                air.getRooms().add(room);
+            } else {
+                room = air.getRooms().get(0);
             }
             // Room.size
             if (room.getSize() == null) {
-                room.setSize(Model2Factory.eINSTANCE.createSize());
+                room.setSize(HvacFactory.eINSTANCE.createSize());
             }
             room.getSize().setWidth(roomWidth);
             room.getSize().setHeight(roomHeight);
             room.getSize().setLength(roomLength);
 
-            // Duct；
-            Duct duct = air.getComponents().stream()
-                    .filter(Duct.class::isInstance)
-                    .map(Duct.class::cast)
-                    .findFirst()
-                    .orElseGet(() -> {
-                        Duct d = Model2Factory.eINSTANCE.createDuct();
-                        Size s = Model2Factory.eINSTANCE.createSize();
-                        s.setWidth(0); s.setHeight(0); s.setLength(0);
-                        d.setSize(s);
-                        Position p = Model2Factory.eINSTANCE.createPosition();
-                        p.setX(0); p.setY(0); p.setZ(0);
-                        d.setPosition(p);
-                        air.getComponents().add(d);
-                        return d;
-                    });
+            // Duct
+            Duct duct;
+            if (air.getDucts().isEmpty()) {
+                duct = HvacFactory.eINSTANCE.createDuct();
+                duct.setId("duct-1");
+                Size s = HvacFactory.eINSTANCE.createSize();
+                s.setWidth(0); s.setHeight(0); s.setLength(0);
+                duct.setSize(s);
+                Position p = HvacFactory.eINSTANCE.createPosition();
+                p.setX(0); p.setY(0); p.setZ(0);
+                duct.setPosition(p);
+                air.getDucts().add(duct);
+            } else {
+                duct = air.getDucts().get(0);
+            }
 
             if (duct.getSize() == null) {
-                duct.setSize(Model2Factory.eINSTANCE.createSize());
+                duct.setSize(HvacFactory.eINSTANCE.createSize());
             }
             duct.getSize().setWidth(ductWidth);
             duct.getSize().setHeight(ductHeight);
@@ -163,7 +178,7 @@ public class Test{
 
             // Set duct position
             if (duct.getPosition() == null) {
-                duct.setPosition(Model2Factory.eINSTANCE.createPosition());
+                duct.setPosition(HvacFactory.eINSTANCE.createPosition());
             }
             duct.getPosition().setX(ductX);
             duct.getPosition().setY(ductY);
@@ -190,52 +205,6 @@ public class Test{
     }
 
     
-    /**
-     * Validate duct position within room bounds.
-     * When x, y, z are symbolic (tagged by Galette), these comparisons create path constraints
-     * that Green solver can analyze to generate test cases automatically.
-     */
-    private void validatePosition(int x, int y, int z, int roomWidth, int roomHeight, int roomLength) {
-        // X-axis validation - creates constraint: 0 <= x <= roomWidth
-        if (x < 0) {
-            System.out.println("WARNING: X position " + x + " is negative (min: 0)");
-        }
-        if (x > roomWidth) {
-            System.out.println("WARNING: X position " + x + " exceeds room width (max: " + roomWidth + ")");
-        }
-
-        // Y-axis validation - creates constraint: 0 <= y <= roomHeight
-        if (y < 0) {
-            System.out.println("WARNING: Y position " + y + " is negative (min: 0)");
-        }
-        if (y > roomHeight) {
-            System.out.println("WARNING: Y position " + y + " exceeds room height (max: " + roomHeight + ")");
-        }
-
-        // Z-axis validation - creates constraint: 0 <= z <= roomLength
-        if (z < 0) {
-            System.out.println("WARNING: Z position " + z + " is negative (min: 0)");
-        }
-        if (z > roomLength) {
-            System.out.println("WARNING: Z position " + z + " exceeds room length (max: " + roomLength + ")");
-        }
-
-        // Additional constraint: check if position is in a "safe zone" (center quarter of room)
-        int centerX = roomWidth / 2;
-        int centerY = roomHeight / 2;
-        int centerZ = roomLength / 2;
-        int safeRadius = Math.min(Math.min(roomWidth, roomHeight), roomLength) / 4;
-
-        boolean inSafeZone = (Math.abs(x - centerX) < safeRadius) &&
-                            (Math.abs(y - centerY) < safeRadius) &&
-                            (Math.abs(z - centerZ) < safeRadius);
-
-        if (inSafeZone) {
-            System.out.println("INFO: Position is in safe zone (center region)");
-        } else {
-            System.out.println("INFO: Position is near room boundaries");
-        }
-    }
 
     private static void mergeAndSave(InternalVirtualModel vm, Path outDir, String fileName) throws IOException {
         Files.createDirectories(outDir);

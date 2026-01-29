@@ -22,4 +22,20 @@
             genModel="src/main/ecore/model2.genmodel"/>
    </extension>
 
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <!-- @generated io -->
+      <package
+            uri="http://vitruv.tools/methodologisttemplate/io"
+            class="tools.vitruv.methodologisttemplate.model.io.IoPackage"
+            genModel="src/main/ecore/io.genmodel"/>
+   </extension>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <!-- @generated hvac -->
+      <package
+            uri="http://vitruv.tools/methodologisttemplate/hvac"
+            class="tools.vitruv.methodologisttemplate.model.hvac.HvacPackage"
+            genModel="src/main/ecore/hvac.genmodel"/>
+   </extension>
+
 </plugin>
